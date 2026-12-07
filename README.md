@@ -1,8 +1,11 @@
+![ability main banner](./assets/ability-main-banner.png)
+
 # @via-profit/ability
 
 > Lightweight ABAC engine with DSL, TypeScript types, and zero dependencies
 
-[![documentation](https://img.shields.io/badge/docs-via--profit.github.io%2Fability-22c7d6)](https://ability.via-profit.ru/)
+
+[![documentation](https://img.shields.io/badge/docs-ability.via--profit.ru-22c7d6)](https://ability.via-profit.ru/)
 ![npm version](https://img.shields.io/npm/v/%40via-profit/ability)
 ![npm downloads](https://img.shields.io/npm/dm/%40via-profit/ability)
 ![license](https://img.shields.io/github/license/via-profit/ability)
