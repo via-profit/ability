@@ -21,6 +21,11 @@ interface SearchResult extends SearchRecord {
   readonly score: number;
 }
 
+interface SearchIndex {
+  readonly records: readonly SearchRecord[];
+  readonly incomplete: boolean;
+}
+
 const Container = styled.div`
   position: relative;
   flex: 0 1 16rem;
@@ -142,7 +147,7 @@ const Empty = styled.div`
 /**
  * Search records of all the pages of the locale. The pages are loaded once on the first search
  */
-const indexCache = new Map<Locale, Promise<SearchRecord[]>>();
+const indexCache = new Map<Locale, Promise<SearchIndex>>();
 
 const loadIndex = (locale: Locale, docTitle: (doc: DocEntry) => string) => {
   const cached = indexCache.get(locale);
@@ -150,7 +155,7 @@ const loadIndex = (locale: Locale, docTitle: (doc: DocEntry) => string) => {
     return cached;
   }
 
-  const promise = Promise.all(
+  const promise = Promise.allSettled(
     docs.map(async doc => {
       const markdown = await loadDoc(doc.id, locale);
 
@@ -163,7 +168,17 @@ const loadIndex = (locale: Locale, docTitle: (doc: DocEntry) => string) => {
           text: markdownToText(section.body.replace(/```[\s\S]*?```/g, ' ')).replace(/\s+/g, ' '),
         }));
     }),
-  ).then(records => records.flat());
+  ).then(pages => {
+    const incomplete = pages.some(page => page.status === 'rejected');
+    if (incomplete) {
+      indexCache.delete(locale);
+    }
+
+    return {
+      incomplete,
+      records: pages.flatMap(page => (page.status === 'fulfilled' ? page.value : [])),
+    };
+  });
 
   indexCache.set(locale, promise);
 
@@ -209,25 +224,29 @@ const Search: React.FC = () => {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState('');
   const [isOpen, setOpen] = React.useState(false);
-  const [records, setRecords] = React.useState<readonly SearchRecord[]>([]);
+  const [index, setIndex] = React.useState<SearchIndex | null>(null);
   const [activeIndex, setActiveIndex] = React.useState(0);
 
   const docTitle = React.useCallback((doc: DocEntry) => t(doc.title), [t]);
-  const results = React.useMemo(() => search(records, query), [records, query]);
+  const results = React.useMemo(() => search(index?.records ?? [], query), [index, query]);
 
-  const prepareIndex = React.useCallback(() => {
-    loadIndex(locale, docTitle)
-      .then(setRecords)
-      .catch(() => setRecords([]));
-  }, [locale, docTitle]);
-
-  // The index of another locale is needed after switching the language
   React.useEffect(() => {
-    setRecords([]);
-    if (isOpen) {
-      prepareIndex();
+    if (!isOpen) {
+      return;
     }
-  }, [locale]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    let cancelled = false;
+    setIndex(null);
+    void loadIndex(locale, docTitle).then(loadedIndex => {
+      if (!cancelled) {
+        setIndex(loadedIndex);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, locale, docTitle]);
 
   React.useEffect(() => setActiveIndex(0), [query]);
 
@@ -256,7 +275,7 @@ const Search: React.FC = () => {
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex(index => Math.min(index + 1, results.length - 1));
+      setActiveIndex(index => Math.min(index + 1, Math.max(results.length - 1, 0)));
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
@@ -285,10 +304,7 @@ const Search: React.FC = () => {
             setQuery(event.currentTarget.value);
             setOpen(true);
           }}
-          onFocus={() => {
-            prepareIndex();
-            setOpen(true);
-          }}
+          onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={onKeyDown}
         />
@@ -313,7 +329,9 @@ const Search: React.FC = () => {
               {result.snippet && <ResultSnippet>{result.snippet}</ResultSnippet>}
             </Result>
           ))}
-          {results.length === 0 && <Empty>{t('search.empty')}</Empty>}
+          {!index && <Empty>{t('search.loading')}</Empty>}
+          {index?.incomplete && <Empty>{t('search.incomplete')}</Empty>}
+          {index && !index.incomplete && results.length === 0 && <Empty>{t('search.empty')}</Empty>}
         </Dropdown>
       )}
     </Container>

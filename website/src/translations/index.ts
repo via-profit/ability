@@ -20,6 +20,11 @@ const messages = {
 
   'search.placeholder': { ru: 'Поиск по документации', en: 'Search docs' },
   'search.empty': { ru: 'Ничего не найдено', en: 'Nothing found' },
+  'search.loading': { ru: 'Загрузка документов…', en: 'Loading docs…' },
+  'search.incomplete': {
+    ru: 'Не все документы загрузились. Откройте поиск снова, чтобы повторить загрузку.',
+    en: 'Some docs failed to load. Reopen search to retry.',
+  },
 
   'footer.license': { ru: 'Лицензия MIT', en: 'MIT License' },
 
