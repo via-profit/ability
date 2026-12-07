@@ -5,7 +5,6 @@ destination=$2
 checksum=$3
 service=$4
 node_bin=$5
-health_url=$6
 finish() {
   local result=$?
   if (( result == 0 )); then
@@ -31,27 +30,14 @@ test -f "$stage/dist/public/entrypoints.json"
 
 # The unit runs as web. The deployment directory must be readable by that user.
 chmod -R a+rX "$stage/dist"
-unit_changed=false
 if ! cmp -s "$stage/$service.service" "$destination/$service.service"; then
   install -m 0644 "$stage/$service.service" "$destination/$service.service"
-  unit_changed=true
+  echo "Unit file updated. Run sudo systemctl daemon-reload before restarting if it is linked from /etc/systemd/system."
 fi
-if [[ $(readlink "/etc/systemd/system/$service.service" || true) != "$destination/$service.service" ]]; then
-  sudo ln -sfn "$destination/$service.service" "/etc/systemd/system/$service.service"
-  unit_changed=true
-fi
-if [[ $unit_changed == true ]]; then
-  sudo systemctl daemon-reload
-fi
-sudo systemctl stop "$service"
 if [[ -d $destination/dist ]]; then
   mv "$destination/dist" "$stage/previous-dist"
 fi
 mv "$stage/dist" "$destination/dist"
 install -m 0755 "$stage/start.sh" "$destination/start.sh"
 install -m 0644 "$stage/.env" "$destination/.env"
-sudo systemctl start "$service"
-sudo systemctl enable "$service"
-curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
-  --max-time 5 "$health_url" >/dev/null
-echo "Deployed. Ability is responding at $health_url."
+echo "Files published to $destination."

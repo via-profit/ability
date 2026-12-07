@@ -33,11 +33,12 @@ health_url=$(node -e '
   console.log(new URL("http://" + (host.includes(":") ? "[" + host + "]" : host) + ":" + process.argv[2] + "/ru/docs").href);
 ' "$DEPLOY_BIND_HOST" "$DEPLOY_PORT")
 target="$DEPLOY_USER@$DEPLOY_HOST"
+ssh_options=(-o BatchMode=yes -o PreferredAuthentications=publickey)
 local_stage=$(mktemp -d)
 trap 'rm -r -- "$local_stage"' EXIT
 
 echo "Checking Node.js on $target..."
-ssh "$target" "'$DEPLOY_NODE_BIN' -e 'if (parseInt(process.versions.node) < 24) { console.error(process.version); process.exit(1); } console.log(process.version);'"
+ssh "${ssh_options[@]}" "$target" "'$DEPLOY_NODE_BIN' -e 'if (parseInt(process.versions.node) < 24) { console.error(process.version); process.exit(1); } console.log(process.version);'"
 
 echo 'Building locally...'
 
@@ -53,12 +54,13 @@ checksum=$(sha256sum "$local_stage/ability.tar.gz")
 checksum=${checksum%% *}
 
 echo "Uploading to $target:$DEPLOY_DESTINATION_DIR..."
-ssh "$target" "mkdir -p '$DEPLOY_DESTINATION_DIR'"
-remote_stage=$(ssh "$target" "mktemp -d '$DEPLOY_DESTINATION_DIR/.deploy.XXXXXXXX'")
+ssh "${ssh_options[@]}" "$target" "mkdir -p '$DEPLOY_DESTINATION_DIR'"
+remote_stage=$(ssh "${ssh_options[@]}" "$target" "mktemp -d '$DEPLOY_DESTINATION_DIR/.deploy.XXXXXXXX'")
 [[ $remote_stage == "$DEPLOY_DESTINATION_DIR"/.deploy.* ]]
 [[ ${remote_stage##*/} =~ ^\.deploy\.[a-zA-Z0-9]{8}$ ]]
-scp deploy/publish.sh "$local_stage/ability.tar.gz" "$local_stage/start.sh" "$local_stage/.env" \
+scp "${ssh_options[@]}" deploy/publish.sh "$local_stage/ability.tar.gz" "$local_stage/start.sh" "$local_stage/.env" \
     "$local_stage/$DEPLOY_SERVICE_NAME.service" "$target:$remote_stage/"
 
-# Run the uploaded script as the SSH user, with a terminal for sudo.
-ssh -t "$target" "bash '$remote_stage/publish.sh' '$remote_stage' '$DEPLOY_DESTINATION_DIR' '$checksum' '$DEPLOY_SERVICE_NAME' '$DEPLOY_NODE_BIN' '$health_url'"
+ssh "${ssh_options[@]}" "$target" "bash '$remote_stage/publish.sh' '$remote_stage' '$DEPLOY_DESTINATION_DIR' '$checksum' '$DEPLOY_SERVICE_NAME' '$DEPLOY_NODE_BIN'"
+printf 'Restart manually on %s: sudo systemctl restart %s\n' "$DEPLOY_HOST" "$DEPLOY_SERVICE_NAME"
+printf 'After restarting, check on the server: curl --fail %s\n' "$health_url"
