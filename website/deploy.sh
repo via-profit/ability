@@ -43,11 +43,14 @@ ssh "${ssh_options[@]}" "$target" "'$DEPLOY_NODE_BIN' -e 'if (parseInt(process.v
 echo 'Building locally...'
 
 npm run build
-cp deploy/start.sh "$local_stage/start.sh"
+# A Windows checkout can contain CRLF even for text files. Bash and systemd on
+# the server need LF, so normalize every uploaded text file right before upload.
+tr -d '\r' < deploy/publish.sh > "$local_stage/publish.sh"
+tr -d '\r' < deploy/start.sh > "$local_stage/start.sh"
 sed -e "s|DEPLOY_DESTINATION_DIR|$DEPLOY_DESTINATION_DIR|g" \
     -e "s|DEPLOY_NODE_BIN|$DEPLOY_NODE_BIN|g" \
     -e "s|DEPLOY_SERVICE_NAME|$DEPLOY_SERVICE_NAME|g" \
-    deploy/viaprofit.ability.service > "$local_stage/$DEPLOY_SERVICE_NAME.service"
+    deploy/viaprofit.ability.service | tr -d '\r' > "$local_stage/$DEPLOY_SERVICE_NAME.service"
 printf 'SITE_URL=%s\nHOST=%s\nPORT=%s\n' "$site_url" "$DEPLOY_BIND_HOST" "$DEPLOY_PORT" > "$local_stage/.env"
 tar -czf "$local_stage/ability.tar.gz" dist
 checksum=$(sha256sum "$local_stage/ability.tar.gz")
@@ -58,7 +61,7 @@ ssh "${ssh_options[@]}" "$target" "mkdir -p '$DEPLOY_DESTINATION_DIR'"
 remote_stage=$(ssh "${ssh_options[@]}" "$target" "mktemp -d '$DEPLOY_DESTINATION_DIR/.deploy.XXXXXXXX'")
 [[ $remote_stage == "$DEPLOY_DESTINATION_DIR"/.deploy.* ]]
 [[ ${remote_stage##*/} =~ ^\.deploy\.[a-zA-Z0-9]{8}$ ]]
-scp "${ssh_options[@]}" deploy/publish.sh "$local_stage/ability.tar.gz" "$local_stage/start.sh" "$local_stage/.env" \
+scp "${ssh_options[@]}" "$local_stage/publish.sh" "$local_stage/ability.tar.gz" "$local_stage/start.sh" "$local_stage/.env" \
     "$local_stage/$DEPLOY_SERVICE_NAME.service" "$target:$remote_stage/"
 
 ssh "${ssh_options[@]}" "$target" "bash '$remote_stage/publish.sh' '$remote_stage' '$DEPLOY_DESTINATION_DIR' '$checksum' '$DEPLOY_SERVICE_NAME' '$DEPLOY_NODE_BIN'"
