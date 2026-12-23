@@ -162,6 +162,22 @@ deny permission.invoice.* if any:
       environment: { dayOfWeek: 3 },
     }),
   },
+  {
+    id: 'missing-context',
+    title: { ru: 'Не хватает данных контекста', en: 'Missing context' },
+    strategy: 'DenyOverridesStrategy',
+    permission: 'document.edit',
+    dsl: `@name "Only administrators can edit a document"
+permit permission.document.edit if all:
+  user.isAdmin equals true
+`,
+    context: json({
+      resource: {
+        user: { id: 7 },
+      },
+      environment: {},
+    }),
+  },
 ];
 
 export const defaultExample = examples[0];

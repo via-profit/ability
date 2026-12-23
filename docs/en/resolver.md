@@ -500,6 +500,11 @@ The explanation is built from the state of the policies at the moment of the che
 | `DISABLED ⊘` | the element is disabled (`@disabled`) or the group has no active rules |
 | `SKIPPED …` | the element was not checked because the result was already known |
 
+When a rule does not match because a path is missing, its text explanation gets
+`[missing context: path1, path2]`, and the rule in JSON gets a `missingPaths` field. The diagnostic
+is kept in the result snapshot and does not change after subsequent `resolve()` calls. Rules such
+as `is not defined`, on the contrary, treat absence as an expected match.
+
 The `explainToJSON()` result has this shape:
 
 ```ts

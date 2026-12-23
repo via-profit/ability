@@ -27,6 +27,11 @@ export type AbilityRuleSetConfig = {
 export type AbilityRuleSetSnapshot = {
   readonly state: AbilityMatchType;
   readonly rules: readonly AbilityMatchType[];
+  /**
+   * Missing context paths per rule. The array is aligned with `rules`;
+   * an entry is omitted when the rule did not fail because of missing context.
+   */
+  readonly ruleMissingPaths?: readonly (readonly string[] | undefined)[];
   readonly ruleSets?: readonly AbilityRuleSetSnapshot[];
 };
 
@@ -130,9 +135,14 @@ export class AbilityRuleSet<
    * Returns a snapshot of the evaluation state of the group, its rules and nested groups
    */
   public snapshot(): AbilityRuleSetSnapshot {
+    const ruleMissingPaths = this.rules.map(rule =>
+      rule.missingPaths.length ? [...rule.missingPaths] : undefined,
+    );
+
     return {
       state: this.state,
       rules: this.rules.map(rule => rule.state),
+      ...(ruleMissingPaths.some(paths => paths !== undefined) ? { ruleMissingPaths } : {}),
       ...(this.ruleSets.length
         ? { ruleSets: this.ruleSets.map(ruleSet => ruleSet.snapshot()) }
         : {}),

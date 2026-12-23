@@ -2,6 +2,7 @@ import React from 'react';
 import styled from '@emotion/styled';
 import { Theme } from '@emotion/react';
 import type { AbilityExplainJSON } from '@via-profit/ability';
+import { useT } from '~/translations';
 
 const statusColor = (theme: Theme, match: string) => {
   switch (match) {
@@ -91,28 +92,50 @@ const Debug = styled.code`
   overflow-wrap: anywhere;
 `;
 
-const ExplainNode: React.FC<{ readonly node: AbilityExplainJSON }> = ({ node }) => (
-  <Node $muted={node.match === 'pending' || node.match === 'disabled'}>
-    <Row>
-      <Status $match={node.match}>{statusLabel[node.match] ?? node.match}</Status>
-      <Type>{typeLabel[node.type] ?? node.type}</Type>
-      <Name>{node.name}</Name>
-      {node.debugInfo && <Debug>{node.debugInfo}</Debug>}
-    </Row>
-    {node.children.length > 0 && (
-      <List>
-        {node.children.map((child, index) => (
-          <ExplainNode key={`${child.name}-${index}`} node={child} />
-        ))}
-      </List>
-    )}
-  </Node>
-);
+const Missing = styled.code`
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: ${({ theme }) => theme.color.warning.toString()};
+  background-color: ${({ theme }) => theme.color.warning.alpha(0.12).toString()};
+  border: 1px solid ${({ theme }) => theme.color.warning.alpha(0.35).toString()};
+  border-radius: 0.3rem;
+  padding: 0 0.3rem;
+  overflow-wrap: anywhere;
+`;
+
+const ExplainNode: React.FC<{ readonly node: AbilityExplainJSON }> = ({ node }) => {
+  const t = useT();
+
+  return (
+    <Node $muted={node.match === 'pending' || node.match === 'disabled'}>
+      <Row>
+        <Status $match={node.match}>{statusLabel[node.match] ?? node.match}</Status>
+        <Type>{typeLabel[node.type] ?? node.type}</Type>
+        <Name>{node.name}</Name>
+        {node.debugInfo && <Debug>{node.debugInfo}</Debug>}
+        {node.missingPaths && node.missingPaths.length > 0 && (
+          <Missing>
+            {t('playground.missingContext', { paths: node.missingPaths.join(', ') })}
+          </Missing>
+        )}
+      </Row>
+      {node.children.length > 0 && (
+        <List>
+          {node.children.map((child, index) => (
+            <ExplainNode key={`${child.name}-${index}`} node={child} />
+          ))}
+        </List>
+      )}
+    </Node>
+  );
+};
 
 /**
  * Tree of the check: policies, groups and rules with their states
  */
-const ExplainTree: React.FC<{ readonly policies: readonly AbilityExplainJSON[] }> = ({ policies }) => (
+const ExplainTree: React.FC<{ readonly policies: readonly AbilityExplainJSON[] }> = ({
+  policies,
+}) => (
   <List>
     {policies.map((policy, index) => (
       <ExplainNode key={`${policy.name}-${index}`} node={policy} />

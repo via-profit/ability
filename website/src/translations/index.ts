@@ -97,8 +97,8 @@ const messages = {
   },
   'home.feature.explain.title': { ru: 'Explain', en: 'Explain' },
   'home.feature.explain.text': {
-    ru: 'Дерево проверки показывает, какое правило сработало и почему доступ запрещён.',
-    en: 'The check tree shows which rule matched and why access was denied.',
+    ru: 'Дерево проверки показывает, какое правило сработало, почему доступ запрещён и каких данных не хватило.',
+    en: 'The check tree shows which rule matched, why access was denied and which context was missing.',
   },
   'home.feature.isomorphic.title': { ru: 'Сервер и браузер', en: 'Server and browser' },
   'home.feature.isomorphic.text': {
@@ -154,6 +154,10 @@ const messages = {
   'playground.noPolicies': {
     ru: 'Для этого ключа нет ни одной политики',
     en: 'There are no policies for this key',
+  },
+  'playground.missingContext': {
+    ru: 'Не хватает данных контекста: {paths}',
+    en: 'Missing context: {paths}',
   },
   'playground.loading': { ru: 'Загрузка редактора…', en: 'Loading the editor…' },
 

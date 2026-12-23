@@ -64,6 +64,12 @@ export class AbilityRule<Resources extends object = object, Environment extends 
   public condition: AbilityConditionType;
   public description?: string | null;
   public state: AbilityMatchType = AbilityMatch.pending;
+  /**
+   * Paths that could not be resolved in the context during the last check.
+   * Filled only when the rule is mismatched, so the explanation can point
+   * to the missing context instead of reporting a regular condition failure.
+   */
+  public missingPaths: readonly string[] = [];
   public disabled: boolean;
 
   private readonly _id: string | null;
@@ -139,6 +145,7 @@ export class AbilityRule<Resources extends object = object, Environment extends 
    */
   public reset(): void {
     this.state = this.disabled ? AbilityMatch.disabled : AbilityMatch.pending;
+    this.missingPaths = [];
   }
 
   public static isPrimitive(v: unknown): v is string | number | boolean | null {
@@ -307,6 +314,7 @@ export class AbilityRule<Resources extends object = object, Environment extends 
   public check(resource: Resources | null, environment?: Environment): AbilityMatchType {
     if (this.disabled) {
       this.state = AbilityMatch.disabled;
+      this.missingPaths = [];
       return this.state;
     }
 
@@ -321,6 +329,12 @@ export class AbilityRule<Resources extends object = object, Environment extends 
     const result = !missingEqualityOperands && handler(subjectValue, resourceValue);
 
     this.state = result ? AbilityMatch.match : AbilityMatch.mismatch;
+    this.missingPaths = result
+      ? []
+      : [
+          ...(this.subject && subjectValue === undefined ? [this.subject] : []),
+          ...(this.isResourcePath() && resourceValue === undefined ? [String(this.resource)] : []),
+        ];
 
     return this.state;
   }

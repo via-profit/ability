@@ -8,6 +8,7 @@ export type AbilityExplainConfig = {
   readonly name: string;
   readonly match: AbilityMatchType;
   readonly debugInfo?: string;
+  readonly missingPaths?: readonly string[];
 };
 
 export type AbilityExplainJSON = {
@@ -15,6 +16,7 @@ export type AbilityExplainJSON = {
   readonly name: string;
   readonly match: AbilityMatchType;
   readonly debugInfo?: string;
+  readonly missingPaths?: readonly string[];
   readonly children: AbilityExplainJSON[];
 };
 
@@ -24,6 +26,7 @@ export class AbilityExplain {
   readonly _name: string;
   readonly match: AbilityMatchType;
   readonly debugInfo?: string;
+  readonly missingPaths?: readonly string[];
 
   constructor(config: AbilityExplainConfig, children: AbilityExplain[] = []) {
     this.type = config.type;
@@ -31,6 +34,8 @@ export class AbilityExplain {
     this._name = config.name;
     this.match = config.match;
     this.debugInfo = config.debugInfo;
+    this.missingPaths =
+      config.missingPaths && config.missingPaths.length > 0 ? [...config.missingPaths] : undefined;
   }
 
   public get name() {
@@ -56,6 +61,7 @@ export class AbilityExplain {
 
     let out = `${indentPrefix}${branch}${paddedStatus}${paddedType}${this.name}`;
     if (this.debugInfo) out += ` (${this.debugInfo})`;
+    if (this.missingPaths) out += ` [missing context: ${this.missingPaths.join(', ')}]`;
 
     const nextIndent = indentPrefix + (isLast ? '   ' : '│  ');
     this.children.forEach((child, idx) => {
@@ -87,13 +93,18 @@ export class AbilityExplain {
       name: this.name,
       match: this.match,
       ...(this.debugInfo === undefined ? {} : { debugInfo: this.debugInfo }),
+      ...(this.missingPaths === undefined ? {} : { missingPaths: [...this.missingPaths] }),
       children: this.children.map(child => child.toJSON()),
     };
   }
 }
 
 export class AbilityExplainRule extends AbilityExplain {
-  constructor(rule: AbilityRule, state: AbilityMatchType = rule.state) {
+  constructor(
+    rule: AbilityRule,
+    state: AbilityMatchType = rule.state,
+    missingPaths: readonly string[] | undefined = rule.missingPaths,
+  ) {
     super({
       type: 'rule',
       match: state,
@@ -101,6 +112,7 @@ export class AbilityExplainRule extends AbilityExplain {
       debugInfo: `${rule.subject} ${rule.condition} ${
         rule.isResourcePath() ? String(rule.resource) : JSON.stringify(rule.resource)
       }`.trim(),
+      ...(missingPaths && missingPaths.length > 0 ? { missingPaths } : {}),
     });
   }
 }
@@ -108,9 +120,17 @@ export class AbilityExplainRule extends AbilityExplain {
 export class AbilityExplainRuleSet extends AbilityExplain {
   constructor(ruleSet: AbilityRuleSet, snapshot?: AbilityRuleSetSnapshot) {
     const children: AbilityExplain[] = [
-      ...ruleSet.rules.map(
-        (rule, idx) => new AbilityExplainRule(rule, snapshot ? snapshot.rules[idx] : rule.state),
-      ),
+      ...ruleSet.rules.map((rule, idx) => {
+        const missingPaths = snapshot
+          ? (snapshot.ruleMissingPaths?.[idx] ?? [])
+          : rule.missingPaths;
+
+        return new AbilityExplainRule(
+          rule,
+          snapshot ? snapshot.rules[idx] : rule.state,
+          missingPaths,
+        );
+      }),
       ...ruleSet.ruleSets.map(
         (nested, idx) => new AbilityExplainRuleSet(nested, snapshot?.ruleSets?.[idx]),
       ),

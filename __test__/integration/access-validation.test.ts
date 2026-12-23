@@ -59,6 +59,68 @@ describe('Access decision validation', () => {
     ).toBe(true);
   });
 
+  it('explains missing context instead of reporting a regular condition mismatch', () => {
+    const resolver = new AbilityResolver(
+      ability`
+      permit permission.document.edit if all:
+        document.ownerId equals env.user.id
+    `,
+      DenyOverridesStrategy,
+    );
+
+    const result = resolver.resolve('document.edit', {});
+    const rule = result.explainToJSON().policies[0].children[0].children[0];
+
+    expect(result.isDenied()).toBe(true);
+    expect(rule.match).toBe('mismatch');
+    expect(rule.missingPaths).toEqual(['document.ownerId', 'env.user.id']);
+    expect(result.explainToString()).toContain('[missing context: document.ownerId, env.user.id]');
+
+    const allowed = resolver.resolve(
+      'document.edit',
+      { document: { ownerId: 1 } },
+      { user: { id: 1 } },
+    );
+
+    // The explanation is a snapshot and must not change after the next resolve.
+    expect(allowed.isAllowed()).toBe(true);
+    expect(allowed.explainToString()).not.toContain('missing context');
+    expect(rule.missingPaths).toEqual(['document.ownerId', 'env.user.id']);
+    expect(result.explainToString()).toContain('[missing context: document.ownerId, env.user.id]');
+  });
+
+  it('points to a missing optional fact and keeps it absent in the context type', () => {
+    const resolver = new AbilityResolver(
+      ability`
+      permit permission.account.edit if all:
+        account.isAdmin equals true
+    `,
+      DenyOverridesStrategy,
+    );
+    const result = resolver.resolve('account.edit', { account: {} });
+    const rule = result.explainToJSON().policies[0].children[0].children[0];
+
+    expect(result.isDenied()).toBe(true);
+    expect(rule.missingPaths).toEqual(['account.isAdmin']);
+    expect(result.explainToString()).toContain('[missing context: account.isAdmin]');
+  });
+
+  it('does not report expected absence as missing context', () => {
+    const resolver = new AbilityResolver(
+      ability`
+      permit permission.account.read if all:
+        account.middleName is not defined
+    `,
+      DenyOverridesStrategy,
+    );
+    const result = resolver.resolve('account.read', { account: {} });
+    const rule = result.explainToJSON().policies[0].children[0].children[0];
+
+    expect(result.isAllowed()).toBe(true);
+    expect(rule.missingPaths).toBeUndefined();
+    expect(result.explainToString()).not.toContain('missing context');
+  });
+
   it('rejects malformed array indexes and still reads valid ones', () => {
     const rule = new AbilityRule({
       id: null,

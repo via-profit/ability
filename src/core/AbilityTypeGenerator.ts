@@ -408,7 +408,7 @@ ${items}
         // not empty object
         output += `  [${this.quoteTypeLiteral(permission)}]: {\n`;
         output += this.formatNestedObject(actionObj, 4);
-        output += '  } | null | undefined;\n';
+        output += '  };\n';
       }
     });
 
@@ -460,7 +460,7 @@ ${items}
       } else {
         output += `  [${this.quoteTypeLiteral(permission)}]: {\n`;
         output += this.formatNestedObject(envObj as any, 4);
-        output += '  } | null | undefined;\n';
+        output += '  };\n';
       }
     });
 

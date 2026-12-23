@@ -66,7 +66,7 @@ export type Resources = {
     readonly accessToken: {
       readonly roles: readonly string[] | null | undefined
     } | null | undefined;
-  } | null | undefined;
+  };
 
   /**
    * Permission: account.login
@@ -84,7 +84,7 @@ export type Resources = {
         readonly id: null | unknown
       } | null | undefined;
     } | null | undefined;
-  } | null | undefined;
+  };
 }
 
 // Environment data types
@@ -105,6 +105,11 @@ export type Environment = {
 // Policy tag types
 export type PolicyTags = "admin" | "moderator" | "user";
 ```
+
+For a non-empty permission the context object itself is required: `undefined` or `null` is not
+accepted instead of the whole object. Individual facts inside it stay optional: resource and
+environment fields may still be absent or `null`/`undefined`. For example, a missing
+`user.isAdmin` is allowed, but `Resources['account.edit']` itself must be passed.
 
 ---
 
@@ -248,4 +253,3 @@ Yes. Types should stay synchronized with policies. It is recommended to add auto
 ### How do I update types on the client?
 
 If you use an artifact HTTP server, the client can download fresh types on request. Alternatively, copy the generated file into the client project.
-

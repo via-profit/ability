@@ -71,7 +71,7 @@ export type Resources = {
     readonly accessToken: {
       readonly roles: readonly string[] | null | undefined
     } | null | undefined;
-  } | null | undefined;
+  };
 
   /**
    * Permission: account.login
@@ -89,7 +89,7 @@ export type Resources = {
         readonly id: null | unknown
       } | null | undefined;
     } | null | undefined;
-  } | null | undefined;
+  };
 }
 
 // Типы данных окружения
@@ -110,6 +110,12 @@ export type Environment = {
 // Типы тегов политик
 export type PolicyTags = "admin" | "moderator" | "user";
 ```
+
+Для непустого права объект контекста обязателен: `undefined` или `null` вместо всего объекта не
+принимается. Это не отменяет необязательность отдельных фактов внутри него — поля ресурсов и
+окружения всё ещё могут отсутствовать или быть `null`/`undefined`. Например, отсутствующий
+`user.isAdmin` допустим, но сам объект `Resources['account.edit']` должен быть передан.
+
 ---
 
 ## Использование сгенерированных типов
@@ -255,4 +261,3 @@ console.log('✅ Types generated successfully!');
 Если вы используете HTTP-сервер артефактов, клиент может загружать свежие типы по запросу. Или просто скопируйте сгенерированный файл в клиентский проект.
 
 ---
-
