@@ -1,3 +1,4 @@
+.gitattributes text eol=lf
 *.sh text eol=lf
 website/.env.deploy.example text eol=lf
 website/deploy/*.service text eol=lf
